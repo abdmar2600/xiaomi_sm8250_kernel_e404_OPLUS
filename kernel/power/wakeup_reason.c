@@ -249,6 +249,12 @@ void clear_wakeup_reasons(void)
 	spin_unlock_irqrestore(&wakeup_reason_lock, flags);
 }
 
+#ifdef CONFIG_OPLUS_NWPOWER
+extern void bts_net_clear(void);
+extern bool bts_net_exist(void);
+extern ssize_t bts_net_fill(char *desc, ssize_t size);
+#endif
+
 static void print_wakeup_sources(void)
 {
 	struct wakeup_irq_node *n;
@@ -264,13 +270,6 @@ static void print_wakeup_sources(void)
 		return;
 	}
 
-#ifdef CONFIG_OPLUS_NWPOWER
-	if (bts_net_exist()) {
-		buf_offset += bts_net_fill(buf + buf_offset, PAGE_SIZE - buf_offset);
-		bts_net_clear();
-	}
-#endif
-
 	if (!list_empty(&leaf_irqs))
 		list_for_each_entry(n, &leaf_irqs, siblings)
 			pr_debug("Resume caused by IRQ %d, %s\n", n->irq,
@@ -282,12 +281,6 @@ static void print_wakeup_sources(void)
 
 	spin_unlock_irqrestore(&wakeup_reason_lock, flags);
 }
-
-#ifdef CONFIG_OPLUS_NWPOWER
-extern void bts_net_clear(void);
-extern bool bts_net_exist(void);
-extern ssize_t bts_net_fill(char *desc, ssize_t size);
-#endif
 
 static ssize_t last_resume_reason_show(struct kobject *kobj,
 				       struct kobj_attribute *attr, char *buf)
@@ -304,6 +297,13 @@ static ssize_t last_resume_reason_show(struct kobject *kobj,
 		spin_unlock_irqrestore(&wakeup_reason_lock, flags);
 		return buf_offset;
 	}
+
+#ifdef CONFIG_OPLUS_NWPOWER
+	if (bts_net_exist()) {
+		buf_offset += bts_net_fill(buf + buf_offset, PAGE_SIZE - buf_offset);
+		bts_net_clear();
+	}
+#endif
 
 	if (!list_empty(&leaf_irqs))
 		list_for_each_entry(n, &leaf_irqs, siblings)
