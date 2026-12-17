@@ -765,20 +765,6 @@ static ssize_t wakeup_count_show(struct kobject *kobj,
 }
 #endif
 
-
-				struct kobj_attribute *attr,
-				char *buf)
-{
-	unsigned int val;
-
-	return pm_get_wakeup_count(&val, true) ?
-		sprintf(buf, "%u\n", val) : -EINTR;
-}
-
-#ifdef CONFIG_OPLUS_WAKELOCK_PROFILER
-static void pm_wakeup_count_marker(char *annotation);
-#endif
-
 static ssize_t wakeup_count_store(struct kobject *kobj,
 				struct kobj_attribute *attr,
 				const char *buf, size_t n)
