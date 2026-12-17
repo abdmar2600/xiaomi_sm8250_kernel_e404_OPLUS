@@ -264,6 +264,13 @@ static void print_wakeup_sources(void)
 		return;
 	}
 
+#ifdef CONFIG_OPLUS_NWPOWER
+	if (bts_net_exist()) {
+		buf_offset += bts_net_fill(buf + buf_offset, PAGE_SIZE - buf_offset);
+		bts_net_clear();
+	}
+#endif
+
 	if (!list_empty(&leaf_irqs))
 		list_for_each_entry(n, &leaf_irqs, siblings)
 			pr_debug("Resume caused by IRQ %d, %s\n", n->irq,
@@ -275,6 +282,12 @@ static void print_wakeup_sources(void)
 
 	spin_unlock_irqrestore(&wakeup_reason_lock, flags);
 }
+
+#ifdef CONFIG_OPLUS_NWPOWER
+extern void bts_net_clear(void);
+extern bool bts_net_exist(void);
+extern ssize_t bts_net_fill(char *desc, ssize_t size);
+#endif
 
 static ssize_t last_resume_reason_show(struct kobject *kobj,
 				       struct kobj_attribute *attr, char *buf)
@@ -296,7 +309,13 @@ static ssize_t last_resume_reason_show(struct kobject *kobj,
 		list_for_each_entry(n, &leaf_irqs, siblings)
 			buf_offset += scnprintf(buf + buf_offset,
 						PAGE_SIZE - buf_offset,
+#ifdef CONFIG_OPLUS_NWPOWER
+						"%d %s\n", n->irq,
+						(strncmp(n->irq_name, "ipcc_1", strlen("ipcc_1")) == 0) ?
+						"qmi" : n->irq_name);
+#else
 						"%d %s\n", n->irq, n->irq_name);
+#endif
 	else if (abnormal_wake)
 		buf_offset = scnprintf(buf, PAGE_SIZE, "-1 %s",
 				       non_irq_wake_reason);
