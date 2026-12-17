@@ -163,9 +163,6 @@ static ssize_t mem_sleep_store(struct kobject *kobj, struct kobj_attribute *attr
 	/* Don't allow userspace to select s2idle */
 	return n;
 
-#ifdef CONFIG_OPLUS_WAKELOCK_PROFILER
-	pm_wakeup_count_marker("store");
-#endif
 	error = pm_autosleep_lock();
 	if (error)
 		return error;
@@ -789,6 +786,9 @@ static ssize_t wakeup_count_store(struct kobject *kobj,
 	unsigned int val;
 	int error;
 
+	#ifdef CONFIG_OPLUS_WAKELOCK_PROFILER
+	pm_wakeup_count_marker("store");
+	#endif
 	error = pm_autosleep_lock();
 	if (error)
 		return error;
