@@ -19,7 +19,7 @@
 
 - `CONFIG_OPLUS_NANDSWAP` is disabled. Danda's reclaim implementation depends on target-VMA/rmap changes that do not match the 4.19.404R memory-management API. It must be ported and tested before enabling.
 - OPlus EROFS and OEXT4 changes are not enabled. Danda's EROFS implementation differs from this base tree, and copying its filesystem sources without a compatibility port would be unsafe. The base EROFS/EXT4 implementations are retained.
-- KernelSU is not built in this branch. The original KernelSU submodule path was unavailable to the build environment; a disabled Kconfig/Makefile stub keeps Kconfig parsing valid.
+- KernelSU's in-tree driver implementation is restored from Danda's branch. The broken external submodule pointer was removed so the build uses the in-tree source.
 
 ## Validation
 
