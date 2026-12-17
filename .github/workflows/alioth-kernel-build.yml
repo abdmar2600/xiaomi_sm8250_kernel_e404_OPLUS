@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - danda-oos16-alioth
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -28,6 +31,11 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             vendor/alioth_defconfig
+
+      - name: Disable unsupported LTO flags for CI smoke build
+        run: |
+          bash scripts/config --file out/.config --disable LTO_CLANG --disable LTO_CLANG_THIN --disable LTO
+          make O=out ARCH=arm64 olddefconfig
 
       - name: Build Image and device trees
         run: |
