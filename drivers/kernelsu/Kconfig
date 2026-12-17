@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0
+# KernelSU is not enabled in the Danda OxygenOS 16 Alioth build.
+# This stub keeps the legacy Kconfig source valid without the unavailable submodule.
