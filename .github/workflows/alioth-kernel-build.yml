@@ -34,7 +34,7 @@ jobs:
 
       - name: Disable unsupported LTO flags for CI smoke build
         run: |
-          bash scripts/config --file out/.config --disable LTO_CLANG --disable LTO_CLANG_THIN --disable LTO
+          bash scripts/config --file out/.config --enable LTO_NONE --disable LTO_CLANG --disable LTO_CLANG_THIN --disable LTO
           make O=out ARCH=arm64 olddefconfig
 
       - name: Build Image and device trees
