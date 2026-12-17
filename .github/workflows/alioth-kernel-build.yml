@@ -1,0 +1,48 @@
+name: Alioth OPlus kernel build
+
+on:
+  push:
+    branches:
+      - danda-oos16-alioth
+  workflow_dispatch:
+
+jobs:
+  build-alioth:
+    name: Build POCO F3 / Alioth
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout kernel
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache clang-14 lld-14 \
+            dwarves flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libelf-dev libncurses-dev libssl-dev python3
+
+      - name: Configure Alioth
+        run: |
+          make O=out ARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            vendor/alioth_defconfig
+
+      - name: Build Image and device trees
+        run: |
+          export PATH="/usr/lib/llvm-14/bin:$PATH"
+          make -j2 O=out ARCH=arm64 \
+            CC=clang-14 LD=ld.lld-14 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            Image dtbs
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: alioth-oos16-kernel
+          if-no-files-found: error
+          path: |
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/dts/qcom/*.dtb
