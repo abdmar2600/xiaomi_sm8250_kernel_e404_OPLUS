@@ -6,7 +6,7 @@ on:
       - danda-oos16-alioth
   pull_request:
     branches:
-      - main
+      - staging-bpf2
   workflow_dispatch:
 
 jobs:
