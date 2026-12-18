@@ -91,7 +91,10 @@ if __name__ == "__main__":
     if not 0 <= offset <= len(ids) - 4:
         raise ValueError("Kernel context ID lies outside .BTF_ids")
     ident = struct.unpack_from("<I", ids, offset)[0]
-    verify_btf(btf, ident, required_structs=(b"bpf_htab", b"bpf_shtab"))
+    map_structs = (b"bpf_htab",)
+    if b"CONFIG_BPF_STREAM_PARSER=y" in config:
+        map_structs += (b"bpf_shtab",)
+    verify_btf(btf, ident, required_structs=map_structs)
     if image.find(btf) < 0:
         raise ValueError("The candidate Image does not contain its linked vmlinux BTF")
     print(json.dumps({"btf_bytes": len(btf), "context_btf_id": ident,
