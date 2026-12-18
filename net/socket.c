@@ -2025,6 +2025,9 @@ int __sys_recvfrom(int fd, void __user *ubuf, size_t size, unsigned int flags,
 			err = err2;
 	}
 
+#ifdef CONFIG_OPLUS_NWPOWER
+out_put:
+#endif
 	fput_light(sock->file, fput_needed);
 out:
 	return err;
