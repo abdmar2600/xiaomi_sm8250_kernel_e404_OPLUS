@@ -60,6 +60,7 @@ jobs:
               grep -Fx "CONFIG_$option=y" out/.config
             done
             grep -Fx '# CONFIG_OPLUS_NANDSWAP is not set' out/.config
+            grep -Fx '# CONFIG_DEBUG_KERNEL is not set' out/.config
             make -j"$(nproc)" O=out RESOLVE_BTFIDS="$BTF_RESOLVER" Image dtbs
             python3 tools/alioth-oos16/verify_btf.py out/vmlinux out/arch/arm64/boot/Image | tee dist/btf.json
             cp out/arch/arm64/boot/Image dist/
