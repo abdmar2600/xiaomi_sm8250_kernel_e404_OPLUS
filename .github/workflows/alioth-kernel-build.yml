@@ -2,55 +2,77 @@ name: Alioth OPlus kernel build
 
 on:
   push:
-    branches:
-      - danda-oos16-alioth
+    branches: [danda-oos16-alioth]
   pull_request:
-    branches:
-      - staging-bpf2
+    branches: [staging-bpf2]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-alioth:
     name: Build POCO F3 / Alioth
     runs-on: ubuntu-22.04
     timeout-minutes: 90
+    env:
+      ARCH: arm64
+      LLVM: '1'
+      LLVM_IAS: '1'
+      CROSS_COMPILE: aarch64-linux-gnu-
+      CROSS_COMPILE_COMPAT: arm-linux-gnueabi-
+      RESOLVER_REVISION: d8c344247a6b53a1f98ee8ac48586ef37c9ae793
+
     steps:
       - name: Checkout kernel
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache clang-14 lld-14 \
-            dwarves flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
-            libelf-dev libncurses-dev libssl-dev python3
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-14 cpio flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi libelf-dev libssl-dev libzstd-dev lld-14 \
+            llvm-14 pahole python3 zlib1g-dev
+          echo '/usr/lib/llvm-14/bin' >> "$GITHUB_PATH"
 
-      - name: Configure Alioth
+      - name: Build the pinned BTF ID resolver
         run: |
-          make O=out ARCH=arm64 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
-            vendor/alioth_defconfig
+          resolver_source="$RUNNER_TEMP/resolver-source"
+          git init "$resolver_source"
+          git -C "$resolver_source" fetch --depth=1 https://github.com/abdmar2600/alioth-aosp-mainline.git "$RESOLVER_REVISION"
+          git -C "$resolver_source" checkout --detach FETCH_HEAD
+          test "$(git -C "$resolver_source" rev-parse HEAD)" = "$RESOLVER_REVISION"
+          make -j"$(nproc)" -C "$resolver_source/tools/bpf/resolve_btfids" ARCH=x86_64
+          resolver="$resolver_source/tools/bpf/resolve_btfids/resolve_btfids"
+          test -x "$resolver"
+          echo "BTF_RESOLVER=$resolver" >> "$GITHUB_ENV"
 
-      - name: Disable unsupported LTO flags for CI smoke build
+      - name: Build Alioth Image and device trees
+        shell: bash
         run: |
-          bash scripts/config --file out/.config --enable LTO_NONE --disable LTO_CLANG --disable LTO_CLANG_THIN --disable LTO
-          make O=out ARCH=arm64 olddefconfig
-
-      - name: Build Image and device trees
-        run: |
-          export PATH="/usr/lib/llvm-14/bin:$PATH"
-          make -j2 O=out ARCH=arm64 \
-            CC=clang-14 LD=ld.lld-14 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
-            Image dtbs
+          mkdir -p dist
+          {
+            make O=out vendor/alioth_defconfig
+            for option in DEBUG_INFO_BTF DEBUG_INFO_DWARF4 CGROUP_BPF COMPAT OPLUS_NWPOWER OPLUS_WAKELOCK_PROFILER LTO_NONE; do
+              grep -Fx "CONFIG_$option=y" out/.config
+            done
+            grep -Fx '# CONFIG_OPLUS_NANDSWAP is not set' out/.config
+            make -j"$(nproc)" O=out RESOLVE_BTFIDS="$BTF_RESOLVER" Image dtbs
+            python3 tools/alioth-oos16/verify_btf.py out/vmlinux out/arch/arm64/boot/Image | tee dist/btf.json
+            cp out/arch/arm64/boot/Image dist/
+            cp out/.config dist/alioth.config
+            (cd out/arch/arm64/boot/dts && find . -type f \( -name '*alioth*.dtb' -o -name '*alioth*.dtbo' \) \
+              -exec cp --parents -t "$GITHUB_WORKSPACE/dist" {} +)
+            (cd dist && sha256sum Image > SHA256SUMS)
+          } 2>&1 | tee dist/build.log
 
       - name: Upload kernel artifacts
-        uses: actions/upload-artifact@v4
+        if: always() && hashFiles('dist/build.log') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: alioth-oos16-kernel
           if-no-files-found: error
-          path: |
-            out/arch/arm64/boot/Image
-            out/arch/arm64/boot/dts/qcom/*.dtb
+          path: dist/

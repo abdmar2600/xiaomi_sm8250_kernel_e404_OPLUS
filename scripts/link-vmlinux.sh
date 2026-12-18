@@ -148,6 +148,7 @@ vmlinux_link()
 gen_btf()
 {
 	local pahole_ver
+	local pahole_flags=""
 
 	if ! [ -x "$(command -v ${PAHOLE})" ]; then
 		info "BTF" "${1}: pahole (${PAHOLE}) is not available"
@@ -162,7 +163,18 @@ gen_btf()
 
 	info "BTF" ${2}
 	vmlinux_link ${1}
-	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} -J ${1}
+	# This backport accepts BTF kinds through DATASEC. Exclude newer kinds
+	# and the overlapping per-CPU variables seen on the Firefly reference.
+	if [ "${pahole_ver}" -ge 118 ]; then
+		pahole_flags="--skip_encoding_btf_vars"
+	fi
+	if [ "${pahole_ver}" -ge 123 ]; then
+		pahole_flags="${pahole_flags} --skip_encoding_btf_decl_tag --skip_encoding_btf_type_tag"
+	fi
+	if [ "${pahole_ver}" -ge 124 ]; then
+		pahole_flags="${pahole_flags} --skip_encoding_btf_enum64"
+	fi
+	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} -J ${pahole_flags} ${1} || return 1
 
 	# Create ${2} which contains just .BTF section but no symbols. Add
 	# SHF_ALLOC because .BTF will be part of the vmlinux image. --strip-all
@@ -317,9 +329,8 @@ fi
 
 btf_vmlinux_bin_o=""
 if [ -n "${CONFIG_DEBUG_INFO_BTF}" ]; then
-	if gen_btf .tmp_vmlinux.btf .btf.vmlinux.bin.o ; then
-		btf_vmlinux_bin_o=.btf.vmlinux.bin.o
-	fi
+	gen_btf .tmp_vmlinux.btf .btf.vmlinux.bin.o
+	btf_vmlinux_bin_o=.btf.vmlinux.bin.o
 fi
 
 kallsymso=""
