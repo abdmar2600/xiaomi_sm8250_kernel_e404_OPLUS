@@ -29,7 +29,8 @@ The GitHub Actions workflow `.github/workflows/alioth-kernel-build.yml` builds t
 
 The Alioth config enables DWARF 4 and vmlinux BTF. The link keeps DWARF
 until pahole runs and the raw ARM64 Image contains the resulting BTF
-section. CI builds the same pinned BTF ID resolver used by the boot-tested
+section. IKCONFIG embeds the effective configuration used for the build.
+CI builds the same pinned BTF ID resolver used by the boot-tested
 Firefly v4 revision, [989da28fd](https://github.com/abdmar2600/kernel_xiaomi_sm8250-firefly/commit/989da28fd65a28e29806d10cb93607ad01b852f4).
 The verifier checks the embedded configuration, the program-context BTF ID,
 map types, and the network namespace cookie helper for cgroup socket options.
