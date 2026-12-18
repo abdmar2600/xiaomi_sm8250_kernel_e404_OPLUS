@@ -1187,6 +1187,14 @@ config SOCK_CGROUP_DATA
 
 endif # CGROUPS
 
+config OPLUS
+	bool "Enable OPlus driver framework"
+	default n
+	help
+	  Enable the OPlus kernel framework and its device-port compatibility
+	  drivers. Device-specific Qualcomm and Xiaomi hardware drivers remain
+	  responsible for the physical hardware.
+
 menuconfig NAMESPACES
 	bool "Namespaces support" if EXPERT
 	depends on MULTIUSER
