@@ -174,18 +174,13 @@ gen_btf()
 	if [ "${pahole_ver}" -ge 124 ]; then
 		pahole_flags="${pahole_flags} --skip_encoding_btf_enum64"
 	fi
-	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} -J ${pahole_flags} ${1} || return 1
-
-	# Create ${2} which contains just .BTF section but no symbols. Add
-	# SHF_ALLOC because .BTF will be part of the vmlinux image. --strip-all
-	# deletes all symbols including __start_BTF and __stop_BTF, which will
-	# be redefined in the linker script. Add 2>/dev/null to suppress GNU
-	# objcopy warnings: "empty loadable segment detected at ..."
-	${OBJCOPY} --only-section=.BTF --set-section-flags .BTF=alloc,readonly \
-		--strip-all ${1} ${2} 2>/dev/null
-	# Change e_type to ET_REL so that it can be used to link final vmlinux.
-	# Unlike GNU ld, lld does not allow an ET_EXEC input.
-	printf '\1' | dd of=${2} conv=notrunc bs=1 seek=16 status=none
+	# Embed exactly the raw BTF passed to resolve_btfids. This avoids
+	# turning the pahole ELF into a relocatable object by editing e_type.
+	LLVM_OBJCOPY=${OBJCOPY} ${PAHOLE} ${pahole_flags} \
+		--btf_encode_detached="${2}.raw" "${1}"
+	test -s "${2}.raw"
+	printf '.section .BTF,"a"\n.incbin "%s"\n' "${2}.raw" |
+		${CC} ${KBUILD_AFLAGS} -c -x assembler -o "${2}" -
 }
 
 # Create ${2} .o file with all symbols from the ${1} object file
@@ -405,8 +400,14 @@ vmlinux_link vmlinux "${kallsymso}" "${btf_vmlinux_bin_o}"
 
 # fill in BTF IDs
 if [ -n "${CONFIG_DEBUG_INFO_BTF}" ]; then
-info BTFIDS vmlinux
-${RESOLVE_BTFIDS} vmlinux
+	info BTFIDS vmlinux
+	if ! ${RESOLVE_BTFIDS} --btf "${btf_vmlinux_bin_o}.raw" vmlinux; then
+		if [ -n "${BTF_DIAGNOSTICS_DIR}" ]; then
+			cp "${btf_vmlinux_bin_o}.raw" "${BTF_DIAGNOSTICS_DIR}/vmlinux.btf"
+			${READELF} -SW vmlinux >"${BTF_DIAGNOSTICS_DIR}/vmlinux-sections.txt"
+		fi
+		exit 1
+	fi
 fi
 
 if [ -n "${CONFIG_BUILDTIME_EXTABLE_SORT}" ]; then
