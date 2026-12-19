@@ -61,7 +61,9 @@ jobs:
             done
             grep -Fx '# CONFIG_OPLUS_NANDSWAP is not set' out/.config
             grep -Fx '# CONFIG_DEBUG_KERNEL is not set' out/.config
-            BTF_DIAGNOSTICS_DIR="$GITHUB_WORKSPACE/dist" make -j"$(nproc)" O=out RESOLVE_BTFIDS="$BTF_RESOLVER" Image dtbs
+            BTF_DIAGNOSTICS_DIR="$GITHUB_WORKSPACE/dist" make -j"$(nproc)" O=out RESOLVE_BTFIDS="$BTF_RESOLVER" Image dtbs dtbo.img
+            test -s out/arch/arm64/boot/dtbo.img
+            cp out/arch/arm64/boot/dtbo.img dist/alioth-dtbo.img
             cp out/arch/arm64/boot/Image dist/
             cp out/.config dist/alioth.config
             if ! python3 tools/alioth-oos16/verify_btf.py out/vmlinux dist/Image | tee dist/btf.json; then
