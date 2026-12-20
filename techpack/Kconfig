@@ -28,3 +28,12 @@ config ALIOTH_BACKLIGHT_DIAG
 	help
 	  Record recent SDE and DSI brightness operations in a bounded buffer
 	  at /proc/alioth_backlight_diag. Enable only for diagnostic builds.
+
+config ALIOTH_HIDE_BRIGHTNESS_CLONE
+	bool "Use the Firefly backlight sysfs interface on Alioth"
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Do not expose brightness_clone in the backlight class. The Xiaomi
+	  displayfeature HAL can read the default clone value on wake and
+	  overwrite the brightness already restored by the display composer.
+	  Select this for Alioth OxygenOS builds that use that HAL.

@@ -298,6 +298,7 @@ static void bl_device_release(struct device *dev)
 	kfree(bd);
 }
 
+#ifndef CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE
 static ssize_t brightness_clone_show(struct device *dev,
 		struct device_attribute *attr, char *buf)
 {
@@ -330,6 +331,7 @@ static ssize_t brightness_clone_store(struct device *dev,
 }
 
 static DEVICE_ATTR_RW(brightness_clone);
+#endif
 
 static struct attribute *bl_device_attrs[] = {
 	&dev_attr_bl_power.attr,
@@ -337,7 +339,9 @@ static struct attribute *bl_device_attrs[] = {
 	&dev_attr_actual_brightness.attr,
 	&dev_attr_max_brightness.attr,
 	&dev_attr_type.attr,
+#ifndef CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE
 	&dev_attr_brightness_clone.attr,
+#endif
 	NULL,
 };
 ATTRIBUTE_GROUPS(bl_device);

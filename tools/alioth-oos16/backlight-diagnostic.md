@@ -45,3 +45,27 @@ The host rows also include brightness and control-display commands from
 vendor command sets. A successful result reports a software transfer and
 does not measure the panel's luminance. This build keeps the existing
 brightness logic and error returns so the original fault can be reproduced.
+
+## Wake regression and Firefly compatibility
+
+The captured Xiaomi HAL stack showed both DisplayEffect::onResume and
+HandleBrightnessInteract entering HandleBLFeatures and HandleBrightness.
+The running HAL read 307 through the clone interface, looked up 153, and
+wrote it to panel0-backlight/brightness after the composer restored 2046.
+The three loaded displayfeature HAL binaries match the Danda vendor image.
+The Firefly backlight class does not register brightness_clone. The
+Alioth defconfig uses that layout while retaining the panel's normal
+brightness attributes, the internal clone fields and thermal cooling.
+
+On the fix build, check the device with an authorized diagnostic shell.
+
+    adb shell 'su -c "ls /sys/class/backlight/panel0-backlight"'
+    adb shell 'su -c "cat /proc/alioth_backlight_diag"'
+
+The standard brightness node should be present and brightness_clone should
+be absent. On the same ROM and brightness setting as the original failure,
+repeat suspend and wake several times, both with and without fingerprint
+unlock. Check that composer restores the expected panel level and that
+displayfeature does not subsequently write 153. Check slider response,
+auto-brightness, available dimming modes, and thermal cooling registration.
+DC dimming and HBM behavior on hardware still require validation.
