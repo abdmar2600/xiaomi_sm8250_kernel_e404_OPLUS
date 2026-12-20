@@ -1,7 +1,8 @@
 # Firefly BakaSU integration for Alioth OxygenOS 16
 
-The KernelSU submodule points at Baka-SU/BakaSU revision
-5785bdb8091304322f597f67d50e0b79f9815cb2, the same Git revision as Firefly.
+This branch updates the KernelSU submodule to the official BakaSU v1.0.0
+release (5a0e8dd6cbfe62690d8060a3c3e98d35fe686eac). The Firefly comparison branch pins
+5785bdb8091304322f597f67d50e0b79f9815cb2. Both use the manual 4.19 hooks.
 Initialize it with git submodule update --init before configuring the kernel.
 The single drivers/kernelsu entry now links to the upstream kernel directory.
 

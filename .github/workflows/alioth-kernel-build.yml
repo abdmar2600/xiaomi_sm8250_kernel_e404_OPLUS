@@ -8,6 +8,7 @@ on:
       - fix/alioth-backlight-clone
       - fix/alioth-oos16-panel-geometry
       - integrate/alioth-bakasu
+      - integrate/alioth-bakasu-v1.0.0
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:
@@ -45,9 +46,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Verify the Firefly BakaSU revision
+      - name: Verify the official BakaSU v1.0.0 revision
         run: |
-          test "$(git -C KernelSU rev-parse HEAD)" = 5785bdb8091304322f597f67d50e0b79f9815cb2
+          test "$(git -C KernelSU rev-parse HEAD)" = 5a0e8dd6cbfe62690d8060a3c3e98d35fe686eac
 
       - name: Install build dependencies
         run: |
