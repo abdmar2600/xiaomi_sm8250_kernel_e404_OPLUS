@@ -9,6 +9,8 @@ Alioth uses Firefly's manual integration for its 4.19 kernel. The configuration
 uses the automatic LSM setuid and init.rc hooks with Firefly's input hook.
 The standard BakaSU manager identification and per-app policies are enabled.
 The build checks the pinned revision and effective configuration.
+BakaSU needs KALLSYMS_ALL on this 4.19 kernel. The kernel enables its
+DEBUG_KERNEL dependency and keeps SCHED_DEBUG disabled.
 
 The normal uname release comes from upstream E404, with 4.19.404R and its
 usual Git suffix. The existing OxygenOS BPF loader compatibility path keeps

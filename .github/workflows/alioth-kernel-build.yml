@@ -96,7 +96,7 @@ jobs:
               grep -Fx "CONFIG_$option=y" out/.config
             done
             grep -Fx '# CONFIG_OPLUS_NANDSWAP is not set' out/.config
-            grep -Fx '# CONFIG_DEBUG_KERNEL is not set' out/.config
+            grep -Fx '# CONFIG_SCHED_DEBUG is not set' out/.config
             BTF_DIAGNOSTICS_DIR="$GITHUB_WORKSPACE/dist" make -j"$(nproc)" O=out RESOLVE_BTFIDS="$BTF_RESOLVER" Image dtbs dtbo.img
             grep -E '^4\.19\.404R(-|$)' out/include/config/kernel.release
             if grep -qi oxygen out/include/config/kernel.release; then
