@@ -37,3 +37,11 @@ config ALIOTH_HIDE_BRIGHTNESS_CLONE
 	  displayfeature HAL can read the default clone value on wake and
 	  overwrite the brightness already restored by the display composer.
 	  Select this for Alioth OxygenOS builds that use that HAL.
+
+config ALIOTH_OOS_PANEL_GEOMETRY
+	bool "Use device-tree panel geometry for Alioth OxygenOS"
+	depends on ARCH_KONA
+	help
+	  Use the physical panel dimensions supplied by the Danda device
+	  tree instead of substituting the E404 panel dimensions. The
+	  OxygenOS display HAL expects the Danda panel geometry values.

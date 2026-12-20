@@ -2123,7 +2123,7 @@ static int dsi_panel_parse_phy_props(struct dsi_panel *panel)
 	struct dsi_parser_utils *utils = &panel->utils;
 	const char *name = panel->name;
 
-#ifdef CONFIG_E404_ATTRIBUTES
+#if defined(CONFIG_E404_ATTRIBUTES) && !defined(CONFIG_ALIOTH_OOS_PANEL_GEOMETRY)
 #ifdef CONFIG_BOARD_PIPA
 	if (e404_data.dtbo_type == 3) {
 		props->panel_width_mm = e404_data.panel_width_pipa;

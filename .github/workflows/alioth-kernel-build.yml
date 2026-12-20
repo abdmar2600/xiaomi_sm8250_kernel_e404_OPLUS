@@ -2,7 +2,11 @@ name: Alioth OPlus kernel build
 
 on:
   push:
-    branches: [danda-oos16-alioth, diag/alioth-backlight, fix/alioth-backlight-clone]
+    branches:
+      - danda-oos16-alioth
+      - diag/alioth-backlight
+      - fix/alioth-backlight-clone
+      - fix/alioth-oos16-panel-geometry
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:
@@ -72,6 +76,10 @@ jobs:
               grep -Fx CONFIG_ALIOTH_BACKLIGHT_DIAG=y out/.config
             fi
             if [[ "$GITHUB_REF" = refs/heads/fix/alioth-backlight-clone ]]; then
+              grep -Fx CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE=y out/.config
+            fi
+            if [[ "$GITHUB_REF" = refs/heads/fix/alioth-oos16-panel-geometry ]]; then
+              grep -Fx CONFIG_ALIOTH_OOS_PANEL_GEOMETRY=y out/.config
               grep -Fx CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE=y out/.config
             fi
             for option in DEBUG_INFO_BTF DEBUG_INFO_DWARF4 CGROUP_BPF COMPAT OPLUS_NWPOWER OPLUS_WAKELOCK_PROFILER LTO_NONE; do
