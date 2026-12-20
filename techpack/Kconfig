@@ -21,3 +21,10 @@ config TECHPACK_CAMERA_XIAOMI_TABLET
       "Enable Xiaomi Tablet Camera modifications"
 
 endmenu
+
+config ALIOTH_BACKLIGHT_DIAG
+	bool "Alioth backlight diagnostic trace"
+	depends on ARCH_KONA && PROC_FS
+	help
+	  Record recent SDE and DSI brightness operations in a bounded buffer
+	  at /proc/alioth_backlight_diag. Enable only for diagnostic builds.

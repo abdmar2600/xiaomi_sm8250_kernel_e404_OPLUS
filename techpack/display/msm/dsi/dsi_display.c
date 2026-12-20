@@ -3,6 +3,8 @@
  * Copyright (c) 2016-2020, The Linux Foundation. All rights reserved.
  */
 
+#include <video/mipi_display.h>
+#include "alioth_backlight_diag.h"
 #include <linux/list.h>
 #include <linux/of.h>
 #include <linux/of_gpio.h>
@@ -222,6 +224,7 @@ int dsi_display_set_backlight(struct drm_connector *connector,
 	mutex_lock(&panel->panel_lock);
 	if (!dsi_panel_initialized(panel)) {
 		rc = -EINVAL;
+		alioth_bl_diag("display_unready", bl_lvl, rc, 0, 0);
 		goto error;
 	}
 
@@ -238,6 +241,7 @@ int dsi_display_set_backlight(struct drm_connector *connector,
 		bl_scale, bl_scale_sv, (u32)bl_temp);
 	rc = dsi_display_clk_ctrl(dsi_display->dsi_clk_handle,
 			DSI_CORE_CLK, DSI_CLK_ON);
+	alioth_bl_diag("display_clock_on", bl_lvl, (u32)bl_temp, rc, 0);
 	if (rc) {
 		DSI_ERR("[%s] failed to enable DSI core clocks, rc=%d\n",
 		       dsi_display->name, rc);
@@ -251,11 +255,13 @@ int dsi_display_set_backlight(struct drm_connector *connector,
 #endif
 
 	rc = dsi_panel_set_backlight(panel, (u32)bl_temp);
+	alioth_bl_diag("display_panel", bl_lvl, (u32)bl_temp, rc, 0);
 	if (rc)
 		DSI_ERR("unable to set backlight\n");
 
 	rc = dsi_display_clk_ctrl(dsi_display->dsi_clk_handle,
 			DSI_CORE_CLK, DSI_CLK_OFF);
+	alioth_bl_diag("display_clock_off", bl_lvl, (u32)bl_temp, rc, 0);
 	if (rc) {
 		DSI_ERR("[%s] failed to disable DSI core clocks, rc=%d\n",
 		       dsi_display->name, rc);
@@ -3205,6 +3211,10 @@ static ssize_t dsi_host_transfer(struct mipi_dsi_host *host,
 {
 	struct dsi_display *display;
 	int rc = 0, ret = 0;
+#ifdef CONFIG_ALIOTH_BACKLIGHT_DIAG
+	const u8 *payload;
+	bool trace_dcs = false;
+#endif
 
 	if (!host || !msg) {
 		DSI_ERR("Invalid params\n");
@@ -3213,8 +3223,22 @@ static ssize_t dsi_host_transfer(struct mipi_dsi_host *host,
 
 	display = to_dsi_display(host);
 
+#ifdef CONFIG_ALIOTH_BACKLIGHT_DIAG
+	payload = msg->tx_buf;
+	if (payload && msg->tx_len >= 2 &&
+	    (msg->type == MIPI_DSI_DCS_LONG_WRITE ||
+	     msg->type == MIPI_DSI_DCS_SHORT_WRITE_PARAM))
+		trace_dcs = payload[0] == MIPI_DCS_SET_DISPLAY_BRIGHTNESS ||
+			    payload[0] == MIPI_DCS_WRITE_CONTROL_DISPLAY;
+#endif
+
 	/* Avoid sending DCS commands when ESD recovery is pending */
 	if (atomic_read(&display->panel->esd_recovery_pending)) {
+#ifdef CONFIG_ALIOTH_BACKLIGHT_DIAG
+		if (trace_dcs)
+			alioth_bl_diag("host_esd_skip", payload[0], payload[1],
+				       msg->tx_len >= 3 ? payload[2] : -1, 0);
+#endif
 		DSI_DEBUG("ESD recovery pending\n");
 		return 0;
 	}
@@ -3292,6 +3316,11 @@ error_disable_clks:
 		       display->name, ret);
 	}
 error:
+#ifdef CONFIG_ALIOTH_BACKLIGHT_DIAG
+	if (trace_dcs)
+		alioth_bl_diag("host_dcs", payload[0], payload[1],
+			       msg->tx_len >= 3 ? payload[2] : -1, rc);
+#endif
 	return rc;
 }
 

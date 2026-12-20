@@ -2,7 +2,7 @@ name: Alioth OPlus kernel build
 
 on:
   push:
-    branches: [danda-oos16-alioth]
+    branches: [danda-oos16-alioth, diag/alioth-backlight]
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:
@@ -66,6 +66,11 @@ jobs:
           mkdir -p dist
           {
             make O=out vendor/alioth_defconfig
+            if [[ "$GITHUB_REF" = refs/heads/diag/alioth-backlight ]]; then
+              scripts/config --file out/.config -e ALIOTH_BACKLIGHT_DIAG
+              make O=out olddefconfig
+              grep -Fx CONFIG_ALIOTH_BACKLIGHT_DIAG=y out/.config
+            fi
             for option in DEBUG_INFO_BTF DEBUG_INFO_DWARF4 CGROUP_BPF COMPAT OPLUS_NWPOWER OPLUS_WAKELOCK_PROFILER LTO_NONE; do
               grep -Fx "CONFIG_$option=y" out/.config
             done

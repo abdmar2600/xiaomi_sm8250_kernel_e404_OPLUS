@@ -127,3 +127,5 @@ msm_drm-$(CONFIG_DRM_MSM) += \
 obj-$(CONFIG_DRM_MSM)	+= msm_drm.o
 
 obj-$(CONFIG_DRM_FBDEV_EMULATION) += msm_fbdev.o
+
+msm_drm-$(CONFIG_ALIOTH_BACKLIGHT_DIAG) += alioth_backlight_diag.o

@@ -5,6 +5,7 @@
  */
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
+#include "alioth_backlight_diag.h"
 #include "msm_drv.h"
 #include "sde_dbg.h"
 
@@ -123,7 +124,10 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		bl_lvl = 0;
 	}
 
+	alioth_bl_diag("sde_request", bd->props.brightness, bl_lvl,
+		       bd->props.state, bd->props.power);
 	if (!c_conn->allow_bl_update) {
+		alioth_bl_diag("sde_defer", c_conn->unset_bl_level, bl_lvl, 0, 0);
 		c_conn->unset_bl_level = bl_lvl;
 		return 0;
 	}
@@ -138,6 +142,7 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		}
 		rc = c_conn->ops.set_backlight(&c_conn->base,
 				c_conn->display, bl_lvl);
+		alioth_bl_diag("sde_applied", bl_lvl, c_conn->unset_bl_level, rc, 0);
 		c_conn->unset_bl_level = 0;
 		c_conn->mi_dimlayer_state.current_backlight = bl_lvl;
 	}
@@ -630,6 +635,9 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 
 	bl_config = &dsi_display->panel->bl_config;
 
+	alioth_bl_diag("sde_scale", c_conn->allow_bl_update,
+		       c_conn->unset_bl_level, bl_config->bl_level,
+		       c_conn->bl_scale_dirty);
 	if (!c_conn->allow_bl_update) {
 		c_conn->unset_bl_level = bl_config->bl_level;
 		return 0;
@@ -648,6 +656,8 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 		bl_config->bl_level);
 	rc = c_conn->ops.set_backlight(&c_conn->base,
 			dsi_display, bl_config->bl_level);
+	alioth_bl_diag("sde_scale_applied", bl_config->bl_level,
+		       bl_config->bl_scale, bl_config->bl_scale_sv, rc);
 	c_conn->unset_bl_level = 0;
 
 	return rc;
@@ -1316,6 +1326,9 @@ void sde_connector_helper_bridge_disable(struct drm_connector *connector)
 	sde_connector_schedule_status_work(connector, false);
 
 	if (c_conn->bl_device) {
+		alioth_bl_diag("bridge_off", c_conn->bl_device->props.brightness,
+			       c_conn->allow_bl_update, c_conn->unset_bl_level,
+			       poms_pending);
 		c_conn->bl_device->props.power = FB_BLANK_POWERDOWN;
 		c_conn->bl_device->props.state |= BL_CORE_FBBLANK;
 		backlight_update_status(c_conn->bl_device);
@@ -1351,6 +1364,10 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 	}
 
 	if (c_conn->bl_device) {
+		alioth_bl_diag("bridge_on", c_conn->bl_device->props.brightness,
+			       c_conn->unset_bl_level,
+			       display->panel->cur_mode->dsi_mode_flags,
+			       display->panel->bl_config.bl_update);
 		c_conn->bl_device->props.power = FB_BLANK_UNBLANK;
 		c_conn->bl_device->props.state &= ~BL_CORE_FBBLANK;
 		if (!(display->panel->cur_mode->dsi_mode_flags & DSI_MODE_FLAG_DMS)

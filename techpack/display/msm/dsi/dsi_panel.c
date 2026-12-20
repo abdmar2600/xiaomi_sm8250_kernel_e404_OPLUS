@@ -5,6 +5,7 @@
  * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include "alioth_backlight_diag.h"
 #include <linux/delay.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
@@ -807,6 +808,8 @@ int dsi_panel_update_backlight(struct dsi_panel *panel,
 	} else {
 		rc = mipi_dsi_dcs_set_display_brightness(dsi, bl_lvl);
 	}
+	alioth_bl_diag("panel_dcs", bl_lvl, bl->bl_dcs_subtype,
+		       mi_cfg->last_bl_level, rc);
 	if (rc < 0)
 		DSI_ERR("failed to update dcs backlight:%d\n", bl_lvl);
 
@@ -970,11 +973,14 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 	if (dc_skip_set_backlight(panel, bl_lvl)) {
 		DSI_INFO("skip set backlight bacase dc enable %d, bl %d\n",
 			panel->mi_cfg.dc_enable, bl_lvl);
+		alioth_bl_diag("panel_skip_dc", bl_lvl, mi_cfg->last_bl_level,
+			       mi_cfg->dc_enable, 0);
 		return rc;
 	}else if (!panel->mi_cfg.bl_enable) {
 		mi_cfg->last_bl_level = bl_lvl;
 		if (bl_lvl)
 			mi_cfg->last_nonzero_bl_level = bl_lvl;
+		alioth_bl_diag("panel_skip_disabled", bl_lvl, 0, 0, 0);
 		return rc;
 	}
 
@@ -998,15 +1004,21 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		break;
 	case DSI_BACKLIGHT_DCS:
 		if (mi_cfg->fod_backlight_flag) {
+			alioth_bl_diag("panel_skip_fod", bl_lvl, mi_cfg->last_bl_level,
+				       0, 0);
 			DSI_INFO("fod_backlight_flag set, skip set backlight %d\n", bl_lvl);
 		} else {
 			if (mi_cfg->hbm_51_ctrl_flag &&
 				(mi_cfg->fod_hbm_enabled || 
 				 (mi_cfg->thermal_hbm_disabled && bl_lvl > 2047 && mi_cfg->last_bl_level > 0) || 
 				 (mi_cfg->hbm_enabled && !mi_cfg->hbm_brightness && !mi_cfg->thermal_hbm_disabled))) {
+				alioth_bl_diag("panel_skip_hbm", bl_lvl,
+					       mi_cfg->fod_hbm_enabled, mi_cfg->hbm_enabled,
+					       mi_cfg->thermal_hbm_disabled);
 				DSI_INFO("fod_hbm_enabled(%d), hbm_enabled(%d), thermal_hbm_disabled(%d), skip set backlight %d\n", 
 						mi_cfg->fod_hbm_enabled, mi_cfg->hbm_enabled, mi_cfg->thermal_hbm_disabled, bl_lvl);
 			} else if (mi_cfg->thermal_hbm_disabled && bl_lvl > 2047 && mi_cfg->last_bl_level == 0) {
+				alioth_bl_diag("panel_thermal_cap", bl_lvl, 2047, 0, 0);
 				bl_lvl = 2047;
 				rc = dsi_panel_update_backlight(panel, bl_lvl);
 			} else {
