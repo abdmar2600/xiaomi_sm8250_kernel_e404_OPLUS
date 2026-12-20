@@ -2,6 +2,8 @@ ifeq ($(CONFIG_BOARD_XIAOMI_SM8250),y)
 ifeq ($(CONFIG_BUILD_ARM64_DT_OVERLAY),y)
 
 ifeq ($(CONFIG_BOARD_ALIOTH),y)
+dtb-$(CONFIG_BOARD_ALIOTH) += \
+                kona.dtb kona-v2.dtb kona-v2.1.dtb
 dtbo-$(CONFIG_BOARD_ALIOTH) += \
                 alioth-sm8250-overlay.dtbo
 alioth-sm8250-overlay.dtbo-base := kona-v2.1.dtb
