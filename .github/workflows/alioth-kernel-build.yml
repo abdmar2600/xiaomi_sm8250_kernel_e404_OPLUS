@@ -48,7 +48,9 @@ jobs:
 
       - name: Verify the official BakaSU v1.0.0 revision
         run: |
+          git -C KernelSU fetch --depth=1 origin refs/tags/v1.0.0:refs/tags/v1.0.0
           test "$(git -C KernelSU rev-parse HEAD)" = 5a0e8dd6cbfe62690d8060a3c3e98d35fe686eac
+          test "$(git -C KernelSU describe --tags --exact-match HEAD)" = v1.0.0
 
       - name: Install build dependencies
         run: |
