@@ -35,7 +35,7 @@ INSTALLER_FILES = (
 )
 INSTALLER = b"""# AnyKernel3 ramdisk mod script
 properties() { '
-kernel.string=E404 OxygenOS 16 for Alioth (Danda DTB/DTBO)
+kernel.string=E404 OxygenOS 16 for Alioth
 do.devicecheck=1
 do.modules=0
 do.systemless=1
