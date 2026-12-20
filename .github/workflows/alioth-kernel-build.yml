@@ -7,6 +7,7 @@ on:
       - diag/alioth-backlight
       - fix/alioth-backlight-clone
       - fix/alioth-oos16-panel-geometry
+      - integrate/alioth-bakasu
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:
@@ -42,6 +43,11 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          submodules: true
+
+      - name: Verify the Firefly BakaSU revision
+        run: |
+          test "$(git -C KernelSU rev-parse HEAD)" = 5785bdb8091304322f597f67d50e0b79f9815cb2
 
       - name: Install build dependencies
         run: |
@@ -82,6 +88,11 @@ jobs:
               grep -Fx CONFIG_ALIOTH_OOS_PANEL_GEOMETRY=y out/.config
               grep -Fx CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE=y out/.config
             fi
+            for option in KSU KSU_MANUAL_HOOK KSU_MANUAL_HOOK_AUTO_INITRC_HOOK KSU_MANUAL_HOOK_AUTO_SETUID_HOOK KSU_MULTI_MANAGER_SUPPORT; do
+              grep -Fx "CONFIG_$option=y" out/.config
+            done
+            grep -Fx 'CONFIG_LOCALVERSION=""' out/.config
+            make O=out -s kernelrelease | grep '^4\.19\.404R'
             for option in DEBUG_INFO_BTF DEBUG_INFO_DWARF4 CGROUP_BPF COMPAT OPLUS_NWPOWER OPLUS_WAKELOCK_PROFILER LTO_NONE; do
               grep -Fx "CONFIG_$option=y" out/.config
             done
