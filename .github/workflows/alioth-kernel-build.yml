@@ -88,7 +88,7 @@ jobs:
               grep -Fx CONFIG_ALIOTH_OOS_PANEL_GEOMETRY=y out/.config
               grep -Fx CONFIG_ALIOTH_HIDE_BRIGHTNESS_CLONE=y out/.config
             fi
-            for option in KSU KSU_MANUAL_HOOK KSU_MANUAL_HOOK_AUTO_INITRC_HOOK KSU_MANUAL_HOOK_AUTO_SETUID_HOOK KSU_MULTI_MANAGER_SUPPORT; do
+            for option in KSU KSU_MANUAL_HOOK KSU_MANUAL_HOOK_AUTO_INITRC_HOOK KSU_MANUAL_HOOK_AUTO_SETUID_HOOK KSU_MULTI_MANAGER_SUPPORT KALLSYMS_ALL; do
               grep -Fx "CONFIG_$option=y" out/.config
             done
             grep -Fx 'CONFIG_LOCALVERSION=""' out/.config
