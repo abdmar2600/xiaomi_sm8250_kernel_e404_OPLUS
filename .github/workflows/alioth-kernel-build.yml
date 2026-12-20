@@ -10,6 +10,16 @@ on:
 permissions:
   contents: read
 
+# DTB/DTBO are pinned to the Danda reference byte-for-byte:
+#   dtb        = kona-v2.1.dtb + kona.dtb + kona-v2.dtb concatenated
+#                (this is Danda's vendor DTB payload, verified on-device)
+#   alioth-dtbo.img = dtbo.img built by the kernel (mkdtboimg), verified to
+#                match Danda's dtbo.img byte-for-byte
+# If the device trees change on purpose, update the pinned hashes below.
+env:
+  DANDA_DTB_SHA256: 9ef7ef100b5bd16ee25e02268a302cf813db1da5aaa446706996447ebeac8c14
+  DANDA_DTBO_IMG_SHA256: 0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aadccd43e2b1
+
 jobs:
   build-alioth:
     name: Build POCO F3 / Alioth
@@ -70,10 +80,24 @@ jobs:
               llvm-objcopy --strip-debug out/vmlinux dist/vmlinux.diagnostic.elf
               exit 1
             fi
-            (cd out/arch/arm64/boot/dts && find . -type f \( -name '*alioth*.dtb' -o -name '*alioth*.dtbo' \) \
-              -exec cp --parents -t "$GITHUB_WORKSPACE/dist" {} +)
-            (cd dist && sha256sum Image > SHA256SUMS)
+            dts_out=out/arch/arm64/boot/dts/vendor/qcom
+            cp "$dts_out/kona-v2.1.dtb" "$dts_out/kona.dtb" "$dts_out/kona-v2.dtb" "$dts_out/alioth-sm8250-overlay.dtbo" dist/
+            (cd dist && cat kona-v2.1.dtb kona.dtb kona-v2.dtb > dtb)
           } 2>&1 | tee dist/build.log
+
+      - name: Verify DTB/DTBO against the Danda reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          echo "$DANDA_DTB_SHA256  dtb" | sha256sum -c -
+          echo "$DANDA_DTBO_IMG_SHA256  alioth-dtbo.img" | sha256sum -c -
+          sha256sum dtb alioth-dtbo.img kona-v2.1.dtb kona.dtb kona-v2.dtb alioth-sm8250-overlay.dtbo > DANDA-DT-SHA256SUMS
+          cat DANDA-DT-SHA256SUMS
+
+      - name: Hash artifacts
+        run: |
+          cd dist && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS
 
       - name: Upload kernel artifacts
         if: always() && hashFiles('dist/build.log') != ''

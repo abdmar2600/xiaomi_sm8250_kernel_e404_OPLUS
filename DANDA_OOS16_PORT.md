@@ -43,18 +43,43 @@ type only in builds that compile the parser.
 
 ## Recovery ZIP
 
-Download Image and btf.json from a successful Alioth build. Use the verified
-Firefly BTF v4 ZIP as the source of the recovery installer tools.
+## DTB and DTBO (Danda reference, byte-identical)
+
+The device trees under `arch/arm64/boot/dts/vendor/qcom` were synced with
+the Danda `bpf` branch (commit `01cbd21`) so the built images match the Danda
+reference byte-for-byte:
+
+- `kona-v2.1.dtb` (474,979 B, `f8798360...`), `kona.dtb` (467,217 B,
+  `e7460684...`) and `kona-v2.dtb` (474,975 B, `d3016c15...`) concatenated
+  reproduce Danda's vendor DTB payload exactly:
+  SHA-256 `9ef7ef100b5bd16ee25e02268a302cf813db1da5aaa446706996447ebeac8c14`.
+- `alioth-sm8250-overlay.dtbo` (470,500 B, `52e16bc9...`) wrapped in the
+  big-endian DTBO table reproduces Danda's `dtbo.img` byte-for-byte:
+  SHA-256 `0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aadccd43e2b1`.
+
+CI builds all of these (`make dtbs dtbo.img`), verifies both pinned hashes
+and uploads them in the `alioth-oos16-kernel` artifact: `dtb` (the
+concatenated payload) and `alioth-dtbo.img` (byte-identical to Danda's
+dtbo.img). If the DTS changes on purpose, update the pinned hashes in
+`.github/workflows/alioth-kernel-build.yml` and the constants in
+`tools/alioth-oos16/package.py`.
+
+## Recovery ZIP
+
+Download Image, dtb, dtbo.img and btf.json from a successful Alioth build.
+Use the verified Firefly BTF v4 ZIP as the source of the recovery installer
+tools. The `dtb` and `dtbo.img` from the artifact are pinned to the Danda
+reference above; `package.py` refuses mismatched inputs.
 
     python3 tools/alioth-oos16/package.py \
       Firefly-alioth-ksu-oplus-2303-011126-btf-v4-test.zip \
-      Image btf.json E404-Alioth-OxygenOS16.zip
+      Image btf.json E404-Alioth-OxygenOS16.zip \
+      --dtb dtb --dtbo dtbo.img
 
-The ZIP updates boot on the active Alioth slot. It carries only the verified
-kernel Image and the installer tools. The installed DTB/DTBO, vendor_boot,
-vbmeta and dynamic partitions are retained. CI builds device trees for
-diagnosis. Bundling them requires a hardware test with the matching E404
-Image and Danda vendor.
+The ZIP updates the active Alioth slot. It writes boot with the new kernel,
+repacks vendor_boot with the Danda DTB, and flashes the Danda dtbo.img to
+the dtbo partition; vbmeta and the dynamic partitions are untouched. This
+matches how the Firefly tester was applied on this device.
 
 ## Hardware checks pending
 
