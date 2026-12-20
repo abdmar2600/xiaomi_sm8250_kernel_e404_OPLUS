@@ -9,7 +9,7 @@ aligned to the Danda reference:
                SHA-256 9ef7ef100b5bd16ee25e02268a302cf813db1da5aaa446706996447ebeac8c14)
   * dtbo.img - big-endian DTBO table wrapping alioth-sm8250-overlay.dtbo
                (identical to Danda's dtbo.img,
-               SHA-256 0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aadccd43e2b1)
+               SHA-256 0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aad6e3aadcc43e2b1)
 
 AnyKernel3 flashes them the same way the Firefly tester does: the boot
 image is repacked, vendor_boot is repacked with the bundled DTB, and the
@@ -25,7 +25,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 TEMPLATE_SHA256 = "26255dfa50c6d1300bdcf2c55b8c417b7edbc11ce8a39ce00a8486593d08ad21"
 DANDA_DTB_SHA256 = "9ef7ef100b5bd16ee25e02268a302cf813db1da5aaa446706996447ebeac8c14"
-DANDA_DTBO_IMG_SHA256 = "0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aadccd43e2b1"
+DANDA_DTBO_IMG_SHA256 = "0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aad6e3aadcc43e2b1"
 INSTALLER_FILES = (
     "META-INF/com/google/android/update-binary",
     "META-INF/com/google/android/updater-script",

@@ -55,7 +55,7 @@ reference byte-for-byte:
   SHA-256 `9ef7ef100b5bd16ee25e02268a302cf813db1da5aaa446706996447ebeac8c14`.
 - `alioth-sm8250-overlay.dtbo` (470,500 B, `52e16bc9...`) wrapped in the
   big-endian DTBO table reproduces Danda's `dtbo.img` byte-for-byte:
-  SHA-256 `0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aadccd43e2b1`.
+  SHA-256 `0aa5f3c07ba699e32305f30c56d54efdb2e8c997ab646d9aad6e3aadcc43e2b1`.
 
 CI builds all of these (`make dtbs dtbo.img`), verifies both pinned hashes
 and uploads them in the `alioth-oos16-kernel` artifact: `dtb` (the
