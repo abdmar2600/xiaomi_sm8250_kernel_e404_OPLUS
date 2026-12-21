@@ -10,6 +10,7 @@ on:
       - integrate/alioth-bakasu
       - integrate/alioth-bakasu-v1.0.0
       - fix/alioth-duplicate-charger-attr
+      - fix/alioth-erofs-inplace
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:
