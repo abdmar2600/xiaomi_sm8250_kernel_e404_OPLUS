@@ -2831,8 +2831,7 @@ EXPORT_SYMBOL(unmap_mapping_range);
 #ifdef CONFIG_LRU_GEN
 static void lru_gen_enter_fault(struct vm_area_struct *vma)
 {
-	/* the LRU algorithm doesn't apply to sequential or random reads */
-	current->in_lru_fault = !(vma->vm_flags & (VM_SEQ_READ | VM_RAND_READ));
+	current->in_lru_fault = vma_has_recency(vma);
 }
 
 static void lru_gen_exit_fault(void)
@@ -2849,9 +2848,7 @@ static void lru_gen_swap_refault(struct page *page, swp_entry_t entry)
 	if (!lru_gen_enabled())
 		return;
 
-	rcu_read_lock();
-	item = radix_tree_lookup(&mapping->i_pages, index);
-	rcu_read_unlock();
+	item = xa_load(&mapping->i_pages, index);
 	if (xa_is_value(item))
 		lru_gen_refault(page, item);
 }
