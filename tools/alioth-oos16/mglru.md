@@ -14,24 +14,27 @@ for handling unevictable pages in the normal reclaim path.
 
 ## Configuration and trial
 
-Alioth builds with `CONFIG_LRU_GEN=y` and starts on the classic LRU
-(`CONFIG_LRU_GEN_ENABLED=n`). The build keeps swap, ZRAM and Simple LMK
-with MEMCG disabled. With MGLRU enabled, the pressure hook runs below half the default
-reclaim priority. Simple LMK publishes each request and its allocation
+Alioth starts with the MGLRU core enabled (`0x0001`). The optional
+page-table walking components start disabled and remain configurable
+through sysfs. The kernel applies these defaults before Android init.
+The build keeps swap, ZRAM and Simple LMK with MEMCG disabled. With
+MGLRU enabled, the pressure hook runs below half the default reclaim
+priority. Simple LMK publishes each request and its allocation
 order together, and starts the cooldown only after a successful kill
 request. With MGLRU disabled, Simple LMK uses the original vmpressure
 notification and fixed-size victim selection.
 
-After booting the candidate, use a root shell to test the core switch
-for the current boot only.
+After booting the candidate, use a root shell to check the boot default
+and compare with classic LRU in the current boot.
 
 ```sh
 p=/sys/kernel/mm/lru_gen/enabled
 cat "$p"
-printf '1\n' > "$p"
-cat "$p"
-# Run the same app cycle with swap enabled and record meminfo, vmstat and dmesg.
+# Run the app cycle with swap enabled and record meminfo, vmstat and dmesg.
 printf '0\n' > "$p"
+cat "$p"
+# Repeat the same workload on the classic LRU.
+printf '1\n' > "$p"
 cat "$p"
 ```
 

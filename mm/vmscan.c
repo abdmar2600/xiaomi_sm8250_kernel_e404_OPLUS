@@ -2607,9 +2607,17 @@ out:
 #ifdef CONFIG_LRU_GEN
 
 #ifdef CONFIG_LRU_GEN_ENABLED
-DEFINE_STATIC_KEY_ARRAY_TRUE(lru_gen_caps, NR_LRU_GEN_CAPS);
+DEFINE_STATIC_KEY_TRUE(lru_gen_core);
 #else
-DEFINE_STATIC_KEY_ARRAY_FALSE(lru_gen_caps, NR_LRU_GEN_CAPS);
+DEFINE_STATIC_KEY_FALSE(lru_gen_core);
+#endif
+
+#define NR_LRU_GEN_WALK_CAPS (NR_LRU_GEN_CAPS - LRU_GEN_MM_WALK)
+
+#ifdef CONFIG_LRU_GEN_WALKS_ENABLED
+static DEFINE_STATIC_KEY_ARRAY_TRUE(lru_gen_walk_caps, NR_LRU_GEN_WALK_CAPS);
+#else
+static DEFINE_STATIC_KEY_ARRAY_FALSE(lru_gen_walk_caps, NR_LRU_GEN_WALK_CAPS);
 #endif
 
 /******************************************************************************
@@ -2630,12 +2638,14 @@ DEFINE_STATIC_KEY_ARRAY_FALSE(lru_gen_caps, NR_LRU_GEN_CAPS);
 		for ((type) = 0; (type) < ANON_AND_FILE; (type)++)	\
 			for ((zone) = 0; (zone) < MAX_NR_ZONES; (zone)++)
 
-static bool get_cap(int cap)
+static bool walk_cap_enabled(int cap)
 {
-#ifdef CONFIG_LRU_GEN_ENABLED
-	return static_branch_likely(&lru_gen_caps[cap]);
+	int index = cap - LRU_GEN_MM_WALK;
+
+#ifdef CONFIG_LRU_GEN_WALKS_ENABLED
+	return static_branch_likely(&lru_gen_walk_caps[index]);
 #else
-	return static_branch_unlikely(&lru_gen_caps[cap]);
+	return static_branch_unlikely(&lru_gen_walk_caps[index]);
 #endif
 }
 
@@ -3473,7 +3483,7 @@ static void walk_pmd_range_locked(pud_t *pud, unsigned long next, struct vm_area
 
 		if (!pmd_trans_huge(pmd[i])) {
 			if (IS_ENABLED(CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG) &&
-			    get_cap(LRU_GEN_NONLEAF_YOUNG))
+			    walk_cap_enabled(LRU_GEN_NONLEAF_YOUNG))
 				pmdp_test_and_clear_young(vma, addr, pmd + i);
 			goto next;
 		}
@@ -3574,7 +3584,7 @@ restart:
 		priv->mm_stats[MM_NONLEAF_TOTAL]++;
 
 #ifdef CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG
-		if (get_cap(LRU_GEN_NONLEAF_YOUNG)) {
+		if (walk_cap_enabled(LRU_GEN_NONLEAF_YOUNG)) {
 			if (!pmd_young(val))
 				continue;
 
@@ -3882,7 +3892,7 @@ static bool try_to_inc_max_seq(struct lruvec *lruvec, unsigned long max_seq,
 	 * handful of PTEs. Spreading the work out over a period of time usually
 	 * is less efficient, but it avoids bursty page faults.
 	 */
-	if (!force_scan && (!arch_has_hw_pte_young() || !get_cap(LRU_GEN_MM_WALK))) {
+	if (!force_scan && (!arch_has_hw_pte_young() || !walk_cap_enabled(LRU_GEN_MM_WALK))) {
 		success = iterate_mm_list_nowalk(lruvec, max_seq);
 		goto done;
 	}
@@ -4795,9 +4805,9 @@ static void lru_gen_change_state(bool enable)
 		goto unlock;
 
 	if (enable)
-		static_branch_enable_cpuslocked(&lru_gen_caps[LRU_GEN_CORE]);
+		static_branch_enable_cpuslocked(&lru_gen_core);
 	else
-		static_branch_disable_cpuslocked(&lru_gen_caps[LRU_GEN_CORE]);
+		static_branch_disable_cpuslocked(&lru_gen_core);
 
 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
 	do {
@@ -4870,13 +4880,13 @@ static ssize_t show_enable(struct kobject *kobj, struct kobj_attribute *attr, ch
 {
 	unsigned int caps = 0;
 
-	if (get_cap(LRU_GEN_CORE))
+	if (lru_gen_enabled())
 		caps |= BIT(LRU_GEN_CORE);
 
-	if (arch_has_hw_pte_young() && get_cap(LRU_GEN_MM_WALK))
+	if (arch_has_hw_pte_young() && walk_cap_enabled(LRU_GEN_MM_WALK))
 		caps |= BIT(LRU_GEN_MM_WALK);
 
-	if (IS_ENABLED(CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG) && get_cap(LRU_GEN_NONLEAF_YOUNG))
+	if (IS_ENABLED(CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG) && walk_cap_enabled(LRU_GEN_NONLEAF_YOUNG))
 		caps |= BIT(LRU_GEN_NONLEAF_YOUNG);
 
 	return snprintf(buf, PAGE_SIZE, "0x%04x\n", caps);
@@ -4895,15 +4905,15 @@ static ssize_t store_enable(struct kobject *kobj, struct kobj_attribute *attr,
 	else if (kstrtouint(buf, 0, &caps))
 		return -EINVAL;
 
-	for (i = 0; i < NR_LRU_GEN_CAPS; i++) {
-		bool enable = caps & BIT(i);
+	lru_gen_change_state(caps & BIT(LRU_GEN_CORE));
 
-		if (i == LRU_GEN_CORE)
-			lru_gen_change_state(enable);
-		else if (enable)
-			static_branch_enable(&lru_gen_caps[i]);
+	for (i = LRU_GEN_MM_WALK; i < NR_LRU_GEN_CAPS; i++) {
+		int index = i - LRU_GEN_MM_WALK;
+
+		if (caps & BIT(i))
+			static_branch_enable(&lru_gen_walk_caps[index]);
 		else
-			static_branch_disable(&lru_gen_caps[i]);
+			static_branch_disable(&lru_gen_walk_caps[index]);
 	}
 
 	return len;

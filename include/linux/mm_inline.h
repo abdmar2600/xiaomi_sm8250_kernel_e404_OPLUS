@@ -105,16 +105,16 @@ static inline bool vma_has_recency(struct vm_area_struct *vma)
 #ifdef CONFIG_LRU_GEN_ENABLED
 static inline bool lru_gen_enabled(void)
 {
-	DECLARE_STATIC_KEY_TRUE(lru_gen_caps[NR_LRU_GEN_CAPS]);
+	DECLARE_STATIC_KEY_TRUE(lru_gen_core);
 
-	return static_branch_likely(&lru_gen_caps[LRU_GEN_CORE]);
+	return static_branch_likely(&lru_gen_core);
 }
 #else
 static inline bool lru_gen_enabled(void)
 {
-	DECLARE_STATIC_KEY_FALSE(lru_gen_caps[NR_LRU_GEN_CAPS]);
+	DECLARE_STATIC_KEY_FALSE(lru_gen_core);
 
-	return static_branch_unlikely(&lru_gen_caps[LRU_GEN_CORE]);
+	return static_branch_unlikely(&lru_gen_core);
 }
 #endif
 
