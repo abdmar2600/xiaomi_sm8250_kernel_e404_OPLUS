@@ -56,6 +56,7 @@
 #include <linux/shmem_fs.h>
 #include <linux/ctype.h>
 #include <linux/debugfs.h>
+#include <linux/proc_fs.h>
 
 #include <asm/tlbflush.h>
 #include <asm/div64.h>
@@ -5346,6 +5347,12 @@ static int __init init_lru_gen(void)
 
 	debugfs_create_file("lru_gen", 0644, NULL, NULL, &lru_gen_rw_fops);
 	debugfs_create_file("lru_gen_full", 0444, NULL, NULL, &lru_gen_ro_fops);
+
+#ifdef CONFIG_LRU_GEN_STATS
+	/* Diagnostic builds without debugfs expose the MGLRU state via procfs. */
+	proc_create("lru_gen", 0600, NULL, &lru_gen_rw_fops);
+	proc_create("lru_gen_full", 0400, NULL, &lru_gen_ro_fops);
+#endif
 
 	return 0;
 };
