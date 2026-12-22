@@ -5040,10 +5040,9 @@ static void lru_gen_seq_show_full(struct seq_file *m, struct lruvec *lruvec,
 	seq_putc(m, '\n');
 }
 
-static int lru_gen_seq_show(struct seq_file *m, void *v)
+static int lru_gen_seq_show_mode(struct seq_file *m, void *v, bool full)
 {
 	unsigned long seq;
-	bool full = !debugfs_real_fops(m->file)->write;
 	struct lruvec *lruvec = v;
 	struct lru_gen_struct *lrugen = &lruvec->lrugen;
 	int nid = lruvec_pgdat(lruvec)->node_id;
@@ -5096,11 +5095,28 @@ static int lru_gen_seq_show(struct seq_file *m, void *v)
 	return 0;
 }
 
+static int lru_gen_seq_show(struct seq_file *m, void *v)
+{
+	return lru_gen_seq_show_mode(m, v, false);
+}
+
+static int lru_gen_seq_show_all(struct seq_file *m, void *v)
+{
+	return lru_gen_seq_show_mode(m, v, true);
+}
+
 static const struct seq_operations lru_gen_seq_ops = {
 	.start = lru_gen_seq_start,
 	.stop = lru_gen_seq_stop,
 	.next = lru_gen_seq_next,
 	.show = lru_gen_seq_show,
+};
+
+static const struct seq_operations lru_gen_full_seq_ops = {
+	.start = lru_gen_seq_start,
+	.stop = lru_gen_seq_stop,
+	.next = lru_gen_seq_next,
+	.show = lru_gen_seq_show_all,
 };
 
 static int run_aging(struct lruvec *lruvec, unsigned long seq, struct scan_control *sc,
@@ -5275,6 +5291,11 @@ static int lru_gen_seq_open(struct inode *inode, struct file *file)
 	return seq_open(file, &lru_gen_seq_ops);
 }
 
+static int lru_gen_full_seq_open(struct inode *inode, struct file *file)
+{
+	return seq_open(file, &lru_gen_full_seq_ops);
+}
+
 static const struct file_operations lru_gen_rw_fops = {
 	.open = lru_gen_seq_open,
 	.read = seq_read,
@@ -5284,7 +5305,7 @@ static const struct file_operations lru_gen_rw_fops = {
 };
 
 static const struct file_operations lru_gen_ro_fops = {
-	.open = lru_gen_seq_open,
+	.open = lru_gen_full_seq_open,
 	.read = seq_read,
 	.llseek = seq_lseek,
 	.release = seq_release,
