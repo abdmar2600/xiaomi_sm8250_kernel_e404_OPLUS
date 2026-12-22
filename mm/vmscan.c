@@ -4283,7 +4283,7 @@ static bool isolate_page(struct lruvec *lruvec, struct page *page, struct scan_c
 
 	/* see the comment on MAX_NR_TIERS */
 	if (!PageReferenced(page))
-		set_mask_bits(&page->flags, LRU_REFS_MASK | LRU_REFS_FLAGS, 0);
+		page_clear_lru_refs(page);
 
 	/* for shrink_page_list() */
 	ClearPageReclaim(page);
