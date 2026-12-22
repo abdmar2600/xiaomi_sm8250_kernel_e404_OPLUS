@@ -33,6 +33,46 @@ def debugfs(path, command):
     )
 
 
+def check_ext4(source, candidate):
+    def check(path):
+        return subprocess.run(
+            ["e2fsck", "-f", "-n", str(path)], capture_output=True, text=True
+        )
+
+    result = check(candidate)
+    if result.returncode == 0:
+        print(result.stdout, end="")
+        return
+
+    # This vendor was shipped with unused inode-bitmap padding clear.
+    # Preserve it only when the original has the exact same result.
+    known_warning = "Padding at end of inode bitmap is not set."
+    if result.returncode == 4 and known_warning in result.stdout:
+        baseline = check(source)
+        normalize = lambda proc, path: (proc.stdout + proc.stderr).replace(
+            str(path), "<vendor>"
+        )
+        diag = normalize(result, candidate)
+        # Other e2fsck errors should never be accepted as a baseline.
+        lines = [line for line in diag.splitlines() if line.strip()]
+        if (
+            baseline.returncode == 4
+            and diag == normalize(baseline, source)
+            and all(
+                line.startswith(("Pass ", "e2fsck ", known_warning))
+                or "WARNING: Filesystem still has errors" in line
+                or re.search(r"\d+/\d+ files .*\d+/\d+ blocks$", line)
+                for line in lines
+            )
+        ):
+            print("Existing ext4 inode-bitmap padding warning reproduced unchanged.")
+            print(result.stdout, end="")
+            return
+
+    raise ValueError(f"Unexpected e2fsck result ({result.returncode}):\n"
+                     + result.stdout + result.stderr)
+
+
 def repair(source, output, expected_sha):
     if output.exists():
         raise ValueError(f"Output already exists: {output}")
@@ -76,7 +116,7 @@ def repair(source, output, expected_sha):
             raise ValueError("Patched file could not be read from the candidate")
         if debugfs(candidate, stat_command) != original_stat:
             raise ValueError("minidump.rc metadata changed")
-        subprocess.run(["e2fsck", "-f", "-n", str(candidate)], check=True)
+        check_ext4(source, candidate)
         digest = image_sha256(candidate)
         os.link(candidate, output)
     return digest
