@@ -16,9 +16,11 @@ for handling unevictable pages in the normal reclaim path.
 
 Alioth builds with `CONFIG_LRU_GEN=y` and starts on the classic LRU
 (`CONFIG_LRU_GEN_ENABLED=n`). The build keeps swap, ZRAM and Simple LMK
-with MEMCG disabled. The pressure hook runs after reclaim has dropped
-below half the default priority. Simple LMK coalesces order-0 requests
-and protects the foreground unless pressure persists or becomes critical.
+with MEMCG disabled. With MGLRU enabled, the pressure hook runs below half the default
+reclaim priority. Simple LMK publishes each request and its allocation
+order together, and starts the cooldown only after a successful kill
+request. With MGLRU disabled, Simple LMK uses the original vmpressure
+notification and fixed-size victim selection.
 
 After booting the candidate, use a root shell to test the core switch
 for the current boot only.

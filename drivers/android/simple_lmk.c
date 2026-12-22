@@ -10,10 +10,12 @@
 #include <linux/jiffies.h>
 #include <linux/kthread.h>
 #include <linux/mm.h>
+#include <linux/mm_inline.h>
 #include <linux/moduleparam.h>
 #include <linux/oom.h>
 #include <linux/sched/mm.h>
 #include <linux/sort.h>
+#include <linux/vmpressure.h>
 #include <uapi/linux/sched/types.h>
 
 /* The minimum number of pages to free per reclaim */
@@ -48,15 +50,20 @@ static DECLARE_COMPLETION(reclaim_done);
 static __cacheline_aligned_in_smp DEFINE_RWLOCK(mm_free_lock);
 static int nr_victims;
 static bool reclaim_active;
-static atomic_t needs_reclaim = ATOMIC_INIT(0);
+enum {
+	RECLAIM_MGLRU = BIT(0),
+	RECLAIM_DIRECT = BIT(1),
+	RECLAIM_LEGACY = BIT(2),
+	RECLAIM_ORDER_SHIFT = 3,
+	RECLAIM_FLAGS = BIT(RECLAIM_ORDER_SHIFT) - 1,
+};
+
+/* Publish wakeup flags and the largest pending order together. */
+static atomic_t reclaim_request = ATOMIC_INIT(0);
 static atomic_t needs_reap = ATOMIC_INIT(0);
 static atomic_t nr_killed = ATOMIC_INIT(0);
-/* Lockless hints latched from the reclaim path for the killer thread */
-static atomic_t hint_order = ATOMIC_INIT(0);
-static atomic_t hint_direct = ATOMIC_INIT(0);
 static unsigned long last_kill_jiffies;
 static int suppressed_streak;
-static int episode_kills;
 
 static int victim_cmp(const void *lhs_ptr, const void *rhs_ptr)
 {
@@ -252,9 +259,12 @@ static void set_task_rt_prio(struct task_struct *tsk, int priority)
 	sched_setscheduler_nocheck(tsk, SCHED_RR, &rt_prio);
 }
 
-static void scan_and_kill(unsigned long target_pages, short min_adj_floor)
+static bool scan_and_kill(unsigned long target_pages, short min_adj_floor,
+			  bool legacy)
 {
 	int i, nr_to_kill, nr_found = 0;
+	unsigned long pages_found;
+	bool killed = false;
 
 	/*
 	 * Reset nr_victims so the reaper thread and simple_lmk_mm_freed() are
@@ -265,18 +275,23 @@ static void scan_and_kill(unsigned long target_pages, short min_adj_floor)
 	write_unlock(&mm_free_lock);
 
 	/* Populate the victims array with tasks sorted by adj and then size */
-	find_victims(&nr_found, target_pages, min_adj_floor);
+	pages_found = find_victims(&nr_found, target_pages, min_adj_floor);
 	if (unlikely(!nr_found)) {
 		pr_err_ratelimited("No processes available to kill!\n");
-		return;
+		return false;
 	}
 
-	/*
-	 * Keep strict adj ordering: kill the prefix needed to cover the
-	 * target. No cross-adj size substitution, so a large low-adj
-	 * victim can't displace several small high-adj ones.
-	 */
-	nr_to_kill = process_victims(nr_found, target_pages);
+	if (legacy && pages_found <= target_pages) {
+		nr_to_kill = nr_found;
+	} else {
+		nr_to_kill = process_victims(nr_found, target_pages);
+		if (legacy) {
+			/* Preserve the original second pass by size. */
+			sort(victims, nr_to_kill, sizeof(*victims), victim_cmp,
+			     victim_swap);
+			nr_to_kill = process_victims(nr_to_kill, target_pages);
+		}
+	}
 
 	/*
 	 * Store the final number of victims for simple_lmk_mm_freed() and the
@@ -301,7 +316,9 @@ static void scan_and_kill(unsigned long target_pages, short min_adj_floor)
 		set_bit(MMF_OOM_VICTIM, &mm->flags);
 
 		/* Accelerate the victim's death by forcing the kill signal */
-		do_send_sig_info(SIGKILL, SEND_SIG_FORCED, vtsk, PIDTYPE_TGID);
+		if (!do_send_sig_info(SIGKILL, SEND_SIG_FORCED, vtsk,
+				      PIDTYPE_TGID))
+			killed = true;
 
 		/*
 		 * Mark the thread group dead so that other kernel code knows,
@@ -358,6 +375,8 @@ static void scan_and_kill(unsigned long target_pages, short min_adj_floor)
 	reclaim_active = false;
 	nr_killed = (atomic_t)ATOMIC_INIT(0);
 	write_unlock(&mm_free_lock);
+
+	return killed;
 }
 
 static int simple_lmk_reclaim_thread(void *data)
@@ -367,17 +386,27 @@ static int simple_lmk_reclaim_thread(void *data)
 	set_freezable();
 
 	while (1) {
-		int order;
+		int request, order;
 		bool direct, in_cooldown, critical;
 		long avail;
 		unsigned long total, target;
 		short floor;
 
-		wait_event_freezable(oom_waitq, atomic_read(&needs_reclaim));
-		/* Clear before killing so triggers during the kill latch next pass */
-		atomic_set(&needs_reclaim, 0);
-		order = atomic_xchg(&hint_order, 0);
-		direct = atomic_xchg(&hint_direct, 0);
+		wait_event_freezable(oom_waitq, atomic_read(&reclaim_request));
+		request = atomic_xchg(&reclaim_request, 0);
+
+		if (!lru_gen_enabled()) {
+			last_kill_jiffies = 0;
+			suppressed_streak = 0;
+			if (request & RECLAIM_LEGACY)
+				scan_and_kill(MIN_FREE_PAGES, 0, true);
+			continue;
+		}
+		if (!(request & RECLAIM_MGLRU))
+			continue;
+
+		order = request >> RECLAIM_ORDER_SHIFT;
+		direct = request & RECLAIM_DIRECT;
 
 		/* Single snapshot so gating, target and tier agree */
 		avail = si_mem_available();
@@ -386,7 +415,7 @@ static int simple_lmk_reclaim_thread(void *data)
 		/* Stale trigger: victims from the last pass already recovered us */
 		if (!mem_low(avail, total)) {
 			suppressed_streak = 0;
-			episode_kills = 0;
+			last_kill_jiffies = 0;
 			continue;
 		}
 
@@ -413,16 +442,15 @@ static int simple_lmk_reclaim_thread(void *data)
 
 		target = kill_target(avail, total);
 		floor = PROTECT_ADJ;
-		if (critical || order > PAGE_ALLOC_COSTLY_ORDER || episode_kills) {
-			pr_info_ratelimited("escalating below adj %d (critical=%d order=%d streak=%d)\n",
+		if (critical || order > PAGE_ALLOC_COSTLY_ORDER || in_cooldown) {
+			pr_info_ratelimited("escalating below adj %d (critical=%d order=%d recent_kill=%d)\n",
 					    PROTECT_ADJ, critical, order,
-					    episode_kills);
+					    in_cooldown);
 			floor = 0;
 		}
 
-		scan_and_kill(target, floor);
-		last_kill_jiffies = jiffies;
-		episode_kills++;
+		if (scan_and_kill(target, floor, false))
+			last_kill_jiffies = jiffies;
 	}
 
 	return 0;
@@ -547,25 +575,41 @@ void simple_lmk_mm_freed(struct mm_struct *mm)
 	read_unlock(&mm_free_lock);
 }
 
-void simple_lmk_reclaim_needed(int order, bool direct)
+static void queue_reclaim(int request)
 {
-	int cur;
+	int old = atomic_read(&reclaim_request);
+	int next;
 
-	atomic_set(&needs_reclaim, 1);
-	/* Latch the largest order seen; high-order bypasses the cooldown */
-	cur = atomic_read(&hint_order);
-	while (order > cur) {
-		if (atomic_cmpxchg(&hint_order, cur, order) == cur)
-			break;
-		cur = atomic_read(&hint_order);
-	}
-	if (direct)
-		atomic_set(&hint_direct, 1);
-	smp_mb__after_atomic();
-	if (waitqueue_active(&oom_waitq))
+	do {
+		next = max(old >> RECLAIM_ORDER_SHIFT,
+			   request >> RECLAIM_ORDER_SHIFT) << RECLAIM_ORDER_SHIFT;
+		next |= (old | request) & RECLAIM_FLAGS;
+	} while (!atomic_try_cmpxchg(&reclaim_request, &old, next));
+
+	if (!old)
 		wake_up(&oom_waitq);
 }
+
+void simple_lmk_reclaim_needed(int order, bool direct)
+{
+	queue_reclaim((order << RECLAIM_ORDER_SHIFT) | RECLAIM_MGLRU |
+		      (direct ? RECLAIM_DIRECT : 0));
+}
 EXPORT_SYMBOL_GPL(simple_lmk_reclaim_needed);
+
+static int simple_lmk_vmpressure_cb(struct notifier_block *nb,
+				    unsigned long pressure, void *data)
+{
+	if (!lru_gen_enabled() && pressure >= 95)
+		queue_reclaim(RECLAIM_LEGACY);
+
+	return NOTIFY_OK;
+}
+
+static struct notifier_block vmpressure_notif = {
+	.notifier_call = simple_lmk_vmpressure_cb,
+	.priority = INT_MAX
+};
 
 /* Initialize Simple LMK when lmkd in Android writes to the minfree parameter */
 static int simple_lmk_init_set(const char *val, const struct kernel_param *kp)
@@ -580,6 +624,7 @@ static int simple_lmk_init_set(const char *val, const struct kernel_param *kp)
 		thread = kthread_run(simple_lmk_reclaim_thread, NULL,
 				     "simple_lmkd");
 		BUG_ON(IS_ERR(thread));
+		BUG_ON(vmpressure_notifier_register(&vmpressure_notif));
 	}
 
 	return 0;
