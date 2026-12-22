@@ -9,6 +9,7 @@ on:
       - fix/alioth-oos16-panel-geometry
       - integrate/alioth-bakasu
       - integrate/alioth-bakasu-v1.0.0
+      - fix/alioth-duplicate-charger-attr
   pull_request:
     branches: [staging-bpf2]
   workflow_dispatch:

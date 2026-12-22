@@ -12,6 +12,7 @@
 #include <linux/seq_file.h>
 #include <linux/version.h>
 #include <linux/notifier.h>
+#include <linux/mutex.h>
 
 static char ufs_read_mb[32] = "0\n";
 static char ufs_write_mb[32] = "0\n";
@@ -31,7 +32,8 @@ static struct device *oplus_chg_common_dev;
 static struct device *oplus_chg_ac_dev;
 
 static struct notifier_block psy_nb;
-static bool usb_attr_added = false;
+static DEFINE_MUTEX(usb_attr_lock);
+static bool usb_attr_added;
 
 #define QUICK_CHARGE_NORMAL	0
 #define QUICK_CHARGE_FAST	1
@@ -628,20 +630,27 @@ static ssize_t usb_quick_charge_type_show(struct device *dev, struct device_attr
 }
 static DEVICE_ATTR(quick_charge_type, 0444, usb_quick_charge_type_show, NULL);
 
-static void try_add_usb_attr(void) {
-	struct power_supply *usb_psy;
+static void try_add_usb_attr(struct power_supply *usb_psy)
+{
+	const struct power_supply_desc *desc = usb_psy->desc;
+	int i;
 
-	if (usb_attr_added) return;
-	usb_psy = power_supply_get_by_name("usb");
-	if (!usb_psy) return;
-	if (!device_create_file(&usb_psy->dev, &dev_attr_quick_charge_type))
+	/* The power supply core already exposes each declared property. */
+	for (i = 0; i < desc->num_properties; i++)
+		if (desc->properties[i] == POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE)
+			return;
+
+	mutex_lock(&usb_attr_lock);
+	if (!usb_attr_added &&
+	    !device_create_file(&usb_psy->dev, &dev_attr_quick_charge_type))
 		usb_attr_added = true;
-	power_supply_put(usb_psy);
+	mutex_unlock(&usb_attr_lock);
 }
 
 static int psy_notifier_call(struct notifier_block *nb, unsigned long event, void *data) {
 	struct power_supply *psy = data;
-	if (psy && !strcmp(psy->desc->name, "usb")) try_add_usb_attr();
+	if (psy && !strcmp(psy->desc->name, "usb"))
+		try_add_usb_attr(psy);
 	return NOTIFY_OK;
 }
 
@@ -664,6 +673,7 @@ static int __init oplus_stub_nodes_init(void) {
     struct proc_dir_entry *oplus_scheduler, *sched_assist;
     struct proc_dir_entry *oplus_afs, *oplus_mem, *devinfo, *proc_storage;
     struct proc_dir_entry *charger_dir;
+    struct power_supply *usb_psy;
     int rc;
 
     set_proc_owner(proc_create("bootprof", 0666, NULL, &dummy_sink_fops));
@@ -741,7 +751,11 @@ static int __init oplus_stub_nodes_init(void) {
 	rc = power_supply_reg_notifier(&psy_nb);
 	if (rc) pr_warn("oplus_charger: psy notifier failed: %d\n", rc);
 
-	try_add_usb_attr();
+	usb_psy = power_supply_get_by_name("usb");
+	if (usb_psy) {
+		try_add_usb_attr(usb_psy);
+		power_supply_put(usb_psy);
+	}
 
     return 0;
 }

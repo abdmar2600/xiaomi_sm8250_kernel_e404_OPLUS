@@ -212,8 +212,10 @@ static ssize_t brightness_store(struct device *dev,
 	if (rc)
 		return rc;
 
+#ifdef CONFIG_ALIOTH_BACKLIGHT_DIAG
 	pr_info("BACKLIGHT_DEBUG brightness_store: comm=%s pid=%d val=%lu\n",
 		current->comm, current->pid, brightness);
+#endif
 
 	bd->usr_brightness_req = brightness;
 	rc = backlight_device_set_brightness(bd, brightness);
